@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Recipe Box" />
+<title>Recipe Box</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#2B2A1F; --card:#F7F1E1; --herb:#4B6043;
+    --veg:#B5533C; --shelf:#DED2B0; --line:#A69B7C;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--shelf);color:var(--ink);font-family:'Inter',sans-serif;
+       -webkit-tap-highlight-color:transparent;}
+  .wrap{max-width:480px;margin:0 auto;padding:24px 16px 100px;}
+  h1,h2,h3{font-family:'Fraunces',serif;margin:0;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  .row-between{display:flex;align-items:center;justify-content:space-between;}
+  input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink);background:transparent;
+       border:1px solid var(--line);border-radius:6px;padding:8px 10px;}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--herb);outline-offset:1px;}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit;}
+  .search{position:relative;margin-bottom:16px;}
+  .search input{width:100%;padding-left:34px;}
+  .search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--line);}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;}
+  .recipe-item{display:flex;align-items:center;justify-content:space-between;gap:12px;
+       width:100%;text-align:left;padding:12px 16px;margin-bottom:10px;}
+  .recipe-item:active{transform:scale(0.99);}
+  .stamp-mini{display:flex;flex-direction:column;align-items:center;color:var(--veg);flex-shrink:0;}
+  .stamp-mini span{font-size:10px;font-weight:600;margin-top:2px;}
+  .fab{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--herb);
+       color:#fff;width:56px;height:56px;border-radius:999px;display:flex;align-items:center;
+       justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,.25);}
+  .empty{border:1px dashed var(--line);border-radius:10px;padding:24px;text-align:center;opacity:.7;font-size:14px;}
+  .back-link{display:flex;align-items:center;gap:4px;font-size:14px;opacity:.7;background:none;}
+  .icon-btn{color:var(--ink);}
+  .detail-card{padding:20px;}
+  .stamp{display:inline-flex;align-items:center;gap:8px;border:2px solid var(--veg);color:var(--veg);
+       border-radius:8px;padding:6px 12px;margin-bottom:20px;transform:rotate(-3deg);font-size:14px;font-weight:600;}
+  ul.ing-list{list-style:none;margin:0 0 20px;padding:0;}
+  ul.ing-list li{display:flex;justify-content:space-between;font-size:14px;padding:6px 0;
+       border-bottom:1px dashed var(--line);}
+  ul.ing-list li:last-child{border-bottom:none;}
+  .method-text{font-size:14px;line-height:1.6;white-space:pre-line;margin:0 0 20px;}
+  .nutri-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:14px;}
+  .nutri-grid span:nth-child(odd){opacity:.6;}
+  .footnote{font-size:11px;color:var(--line);line-height:1.5;margin-top:12px;}
+  .ing-row{display:flex;gap:8px;align-items:center;margin-bottom:8px;}
+  .ing-row input[type=text]{flex:1;min-width:0;}
+  .ing-row input[type=number]{width:64px;}
+  .add-ing-btn{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--herb);
+       color:var(--herb);border-radius:6px;padding:6px 12px;font-size:14px;margin-bottom:20px;}
+  .save-btn{background:var(--herb);color:#fff;font-weight:500;padding:6px 16px;border-radius:6px;font-size:14px;}
+  .title-input{width:100%;font-family:'Fraunces',serif;font-size:20px;font-weight:600;
+       border:none;padding:0;margin-bottom:12px;}
+  .title-input:focus{outline:none;}
+  label.small{font-size:12px;color:var(--line);display:block;margin-bottom:4px;}
+  .servings-input{width:70px;margin-bottom:20px;}
+  .error-msg{color:var(--veg);font-size:12px;text-align:center;margin-top:16px;}
+</style>
+</head>
+<body>
+<div id="app" class="wrap"></div>
+
+<script>
+// ---- Approximate nutrition per 100g (rough estimates, not lab-measured) ----
+const RAW_DB = [
+  ["Apple",52,0.3,14,0.2,2.4,true,false],["Banana",89,1.1,23,0.3,2.6,true,false],
+  ["Orange",47,0.9,12,0.1,2.4,true,false],["Pear",57,0.4,15,0.1,3.1,true,false],
+  ["Grapes",69,0.7,18,0.2,0.9,true,false],["Strawberries",33,0.7,8,0.3,2,true,false],
+  ["Blueberries",57,0.7,14,0.3,2.4,true,false],["Raspberries",52,1.2,12,0.7,6.5,true,false],
+  ["Pineapple",50,0.5,13,0.1,1.4,true,false],["Mango",60,0.8,15,0.4,1.6,true,false],
+  ["Kiwi",61,1.1,15,0.5,3,true,false],["Peach",39,0.9,10,0.3,1.5,true,false],
+  ["Plum",46,0.7,11,0.3,1.4,true,false],["Melon",34,0.8,8,0.2,0.9,true,false],
+  ["Watermelon",30,0.6,8,0.2,0.4,true,false],["Cherries",63,1.1,16,0.2,2.1,true,false],
+  ["Dried apricots",241,3.4,63,0.5,7.3,true,true],["Raisins",299,3.1,79,0.5,3.7,true,true],
+  ["Orange juice",45,0.7,10,0.2,0.2,true,true],["Lemon",29,1.1,9.3,0.3,2.8,true,false],
+  ["Rhubarb",21,0.9,4.5,0.2,1.8,true,false],
+  ["Broccoli",34,2.8,7,0.4,2.6,true,false],["Carrot",41,0.9,10,0.2,2.8,true,false],
+  ["Spinach",23,2.9,3.6,0.4,2.2,true,false],["Kale",49,4.3,9,0.9,3.6,true,false],
+  ["Cauliflower",25,1.9,5,0.3,2,true,false],["Green beans",31,1.8,7,0.1,2.7,true,false],
+  ["Peas",81,5.4,14,0.4,5.1,true,false],["Sweetcorn",86,3.2,19,1.2,2,true,false],
+  ["Tomato",18,0.9,3.9,0.2,1.2,true,false],["Cucumber",15,0.7,3.6,0.1,0.5,true,false],
+  ["Bell pepper",31,1,6,0.3,2.1,true,false],["Onion",40,1.1,9.3,0.1,1.7,true,false],
+  ["Courgette",17,1.2,3.1,0.3,1,true,false],["Aubergine",25,1,6,0.2,3,true,false],
+  ["Mushroom",22,3.1,3.3,0.3,1,true,false],["Cabbage",25,1.3,5.8,0.1,2.5,true,false],
+  ["Brussels sprouts",43,3.4,9,0.3,3.8,true,false],["Leek",61,1.5,14,0.3,1.8,true,false],
+  ["Celery",16,0.7,3,0.2,1.6,true,false],["Beetroot",43,1.6,10,0.2,2.8,true,false],
+  ["Butternut squash",45,1,12,0.1,2,true,false],["Parsnip",75,1.2,18,0.3,4.9,true,false],
+  ["Garlic",149,6.4,33,0.5,2.1,true,false],["Ginger",80,1.8,18,0.8,2,true,false],
+  ["Chilli pepper",40,2,9,0.4,1.5,true,false],["Sweet potato",86,1.6,20,0.1,3,false,false],
+  ["Potato",77,2,17,0.1,2.2,false,false],
+  ["Chickpeas",164,8.9,27,2.6,7.6,true,true],["Kidney beans",127,8.7,23,0.5,6.4,true,true],
+  ["Lentils",116,9,20,0.4,7.9,true,true],["Black beans",132,8.9,24,0.5,8.7,true,true],
+  ["Rice (cooked)",130,2.7,28,0.3,0.4,false,false],["Pasta (cooked)",131,5,25,1.1,1.8,false,false],
+  ["Bread",265,9,49,3.2,2.7,false,false],["Oats",389,17,66,7,10.6,false,false],
+  ["Quinoa (cooked)",120,4.4,21,1.9,2.8,false,false],["Flour",364,10,76,1,2.7,false,false],
+  ["Couscous (cooked)",112,3.8,23,0.2,1.4,false,false],["Pizza dough",266,9,52,2.5,2.2,false,false],
+  ["Chicken breast",165,31,0,3.6,0,false,false],["Chicken wings",203,30,0,8,0,false,false],
+  ["Beef mince",250,26,0,17,0,false,false],["Pork loin",242,27,0,14,0,false,false],
+  ["Bacon",541,37,1.4,42,0,false,false],["Sausages",301,13,3,27,0.5,false,false],
+  ["Salmon",208,20,0,13,0,false,false],["Cod",82,18,0,0.7,0,false,false],
+  ["Prawns",99,24,0.2,0.3,0,false,false],["Eggs",155,13,1.1,11,0,false,false],
+  ["Tofu",76,8,1.9,4.8,0.3,false,false],["Turkey",135,30,0,1,0,false,false],
+  ["Milk",61,3.2,4.8,3.3,0,false,false],["Cheddar cheese",404,25,1.3,33,0,false,false],
+  ["Mozzarella",280,28,3.1,17,0,false,false],["Parmesan",431,38,4.1,29,0,false,false],
+  ["Butter",717,0.9,0.1,81,0,false,false],["Clotted cream",586,1.6,2.7,63,0,false,false],
+  ["Double cream",449,2.4,2.7,48,0,false,false],["Yogurt (natural)",61,3.5,4.7,3.3,0,false,false],
+  ["Olive oil",884,0,0,100,0,false,false],["Vegetable oil",884,0,0,100,0,false,false],
+  ["Sesame oil",884,0,0,100,0,false,false],
+  ["Soy sauce",53,8,4.9,0.1,0.8,false,false],["Gochujang",210,6,44,2,3,false,false],
+  ["Sugar",387,0,100,0,0,false,false],["Honey",304,0.3,82,0,0.2,false,false],
+  ["Salt",0,0,0,0,0,false,false],["Black pepper",251,10,64,3.3,25,false,false],
+  ["Tomato passata",32,1.6,6.5,0.3,1.4,true,false],["Stock (liquid)",5,0.3,0.6,0.2,0,false,false],
+  ["Coconut milk",230,2.3,6,24,2.2,false,false],["Yeast",325,40,41,7.6,26.9,false,false],
+];
+const DB = RAW_DB.map(([name,kcal,protein,carbs,fat,fibre,fiveADay,capped]) =>
+  ({ name, kcal, protein, carbs, fat, fibre, fiveADay, capped }));
+const findIngredient = (name) =>
+  DB.find(d => d.name.toLowerCase() === (name || "").trim().toLowerCase());
+
+const GRAMS_PER_TSP = {
+  "Olive oil": 4.6, "Vegetable oil": 4.6, "Sesame oil": 4.6, "Butter": 4.7,
+  "Sugar": 4.2, "Honey": 7, "Salt": 6, "Black pepper": 2.3, "Flour": 2.6,
+  "Yeast": 3.1, "Soy sauce": 6, "Gochujang": 7, "Tomato passata": 5,
+  "Stock (liquid)": 5, "Milk": 5.1, "Double cream": 5, "Clotted cream": 5.5,
+  "Yogurt (natural)": 5, "Cheddar cheese": 2.5, "Parmesan": 2.4,
+  "Coconut milk": 4.8, "Orange juice": 5.1,
+};
+const gramsPerTsp = (name) => GRAMS_PER_TSP[name] ?? 5;
+
+const gramsFor = (ing) => {
+  const qty = Number(ing.amount) || 0;
+  if (ing.unit === "g" || !ing.unit) return qty;
+  const perTsp = gramsPerTsp(ing.name);
+  return ing.unit === "tbsp" ? qty * perTsp * 3 : qty * perTsp;
+};
+
+function computeNutrition(recipe) {
+  const servings = Math.max(1, Number(recipe.servings) || 1);
+  let totals = { kcal:0, protein:0, carbs:0, fat:0, fibre:0 };
+  let fiveADayGrams = 0, anyCapped = false, matched = 0;
+  (recipe.ingredients || []).forEach(ing => {
+    const db = findIngredient(ing.name);
+    const grams = gramsFor(ing);
+    if (db) {
+      matched++;
+      const f = grams / 100;
+      totals.kcal += db.kcal * f; totals.protein += db.protein * f;
+      totals.carbs += db.carbs * f; totals.fat += db.fat * f; totals.fibre += db.fibre * f;
+      if (db.fiveADay) { fiveADayGrams += grams; if (db.capped) anyCapped = true; }
+    }
+  });
+  const per = k => Math.round((totals[k] / servings) * 10) / 10;
+  return {
+    kcal: Math.round(totals.kcal / servings),
+    protein: per("protein"), carbs: per("carbs"), fat: per("fat"), fibre: per("fibre"),
+    portions: Math.round((fiveADayGrams / 80 / servings) * 10) / 10,
+    matched, total: (recipe.ingredients || []).length, anyCapped,
+  };
+}
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+const esc = (s) => (s || "").toString()
+  .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+const STORE_KEY = "careRecipeBoxData";
+let state = { recipes: [], view: "list", activeId: null, query: "", draft: null, error: false };
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) state.recipes = JSON.parse(raw);
+  } catch (e) { /* nothing saved yet, or storage unavailable */ }
+}
+function persist() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state.recipes)); state.error = false; }
+  catch (e) { state.error = true; }
+}
+
+const ICONS = {
+  search: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+  plus: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+  plusSm: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+  back: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>',
+  edit: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  trash: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+  x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+  carrot: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2.27 21.7s9.87-3.5 12.73-6.36a4.5 4.5 0 0 0-6.36-6.37C5.77 11.84 2.27 21.7 2.27 21.7z"/><path d="M8.64 14l-2.05-2.04M15.34 15l-2.46-2.46"/><path d="M22 9s-1.33-2-3-2-3 2-3 2 1.33 2 3 2 3-2 3-2z"/><path d="M17 8c0-2.5 1-4 1-4"/></svg>',
+};
+
+function render() {
+  const app = document.getElementById("app");
+  if (state.view === "list") app.innerHTML = renderList();
+  else if (state.view === "detail") app.innerHTML = renderDetail();
+  else if (state.view === "edit") app.innerHTML = renderEdit();
+  if (state.error) app.innerHTML += `<p class="error-msg">Couldn't save just now — your changes may not persist.</p>`;
+}
+
+function renderList() {
+  const filtered = state.recipes.filter(r => r.title.toLowerCase().includes(state.query.toLowerCase()));
+  const items = filtered.map(r => {
+    const n = computeNutrition(r);
+    return `<button class="card recipe-item" onclick="openDetail('${r.id}')">
+      <div style="min-width:0;">
+        <h3 style="font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.title)}</h3>
+        <p class="mono" style="font-size:12px;color:var(--line);margin:2px 0 0;">${r.servings} serving${r.servings==1?"":"s"} · ${n.kcal||0} kcal/serving</p>
+      </div>
+      <div class="stamp-mini">${ICONS.carrot}<span class="mono">${n.portions}</span></div>
+    </button>`;
+  }).join("");
+  return `
+    <div class="row-between" style="margin-bottom:4px;">
+      <h1 style="font-size:30px;font-weight:600;">Recipe Box</h1>
+      <span class="mono" style="font-size:12px;color:var(--line);">${state.recipes.length} card${state.recipes.length===1?"":"s"}</span>
+    </div>
+    <p style="font-size:14px;opacity:.7;margin:0 0 16px;">Ingredients, method, and rough nutrition per serving — including fruit &amp; veg portions.</p>
+    <div class="search">${ICONS.search}<input type="text" placeholder="Search recipes…" value="${esc(state.query)}" oninput="setQuery(this.value)"/></div>
+    ${filtered.length === 0 ? `<div class="empty">${state.recipes.length===0 ? "No recipes yet — add your first one." : "No matches."}</div>` : items}
+    <button class="fab" onclick="startNew()" aria-label="Add recipe">${ICONS.plus}</button>
+  `;
+}
+
+function renderDetail() {
+  const r = state.recipes.find(x => x.id === state.activeId);
+  if (!r) { state.view = "list"; return renderList(); }
+  const n = computeNutrition(r);
+  const ingHtml = r.ingredients.map(i => {
+    const db = findIngredient(i.name);
+    return `<li><span>${esc(i.name)}</span><span class="mono" style="color:${db?"var(--line)":"var(--veg)"}">${i.amount?`${i.amount} ${i.unit||"g"}`:""}${!db?" · no data":""}</span></li>`;
+  }).join("");
+  return `
+    <div class="row-between" style="margin-bottom:16px;">
+      <button class="back-link" onclick="goList()">${ICONS.back} Recipe box</button>
+      <div style="display:flex;gap:14px;">
+        <button class="icon-btn" style="color:var(--herb)" onclick="startEdit('${r.id}')" aria-label="Edit">${ICONS.edit}</button>
+        <button class="icon-btn" style="color:var(--veg)" onclick="deleteRecipe('${r.id}')" aria-label="Delete">${ICONS.trash}</button>
+      </div>
+    </div>
+    <div class="card detail-card">
+      <h2 style="font-size:24px;font-weight:700;margin-bottom:4px;">${esc(r.title)}</h2>
+      <p class="mono" style="font-size:12px;color:var(--line);margin:0 0 16px;">${r.servings} servings</p>
+      <div class="stamp">${ICONS.carrot} ${n.portions} fruit &amp; veg portion${n.portions===1?"":"s"} / serving</div>
+      <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">Ingredients</h3>
+      <ul class="ing-list">${ingHtml}</ul>
+      <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">Method</h3>
+      <p class="method-text">${esc(r.method) || "—"}</p>
+      <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">Nutrition — per serving (estimated)</h3>
+      <div class="nutri-grid mono">
+        <span>Calories</span><span>${n.kcal} kcal</span>
+        <span>Protein</span><span>${n.protein} g</span>
+        <span>Carbs</span><span>${n.carbs} g</span>
+        <span>Fat</span><span>${n.fat} g</span>
+        <span>Fibre</span><span>${n.fibre} g</span>
+      </div>
+      <p class="footnote">Rough estimates from typical ingredient values, not lab-measured — matched ${n.matched} of ${n.total} ingredients.
+      Teaspoon/tablespoon amounts convert using that ingredient's typical density where known, otherwise a water-like default.
+      ${n.anyCapped ? " Note: pulses, dried fruit, and juice only count once a day towards 5-a-day, however much you eat." : ""}</p>
+    </div>
+  `;
+}
+
+function renderEdit() {
+  const d = state.draft;
+  const options = DB.map(x => `<option value="${esc(x.name)}">`).join("");
+  const rows = d.ingredients.map(i => `
+    <div class="ing-row">
+      <input type="text" list="ingredient-list" placeholder="Ingredient (e.g. Broccoli)" value="${esc(i.name)}"
+        oninput="updateIngredient('${i.id}','name',this.value)"/>
+      <input type="number" step="0.25" min="0" placeholder="qty" value="${i.amount}"
+        oninput="updateIngredient('${i.id}','amount',this.value)"/>
+      <select onchange="updateIngredient('${i.id}','unit',this.value)">
+        <option value="g" ${i.unit==="g"?"selected":""}>g</option>
+        <option value="tsp" ${i.unit==="tsp"?"selected":""}>tsp</option>
+        <option value="tbsp" ${i.unit==="tbsp"?"selected":""}>tbsp</option>
+      </select>
+      <button style="color:var(--veg)" onclick="removeIngredient('${i.id}')" aria-label="Remove">${ICONS.x}</button>
+    </div>`).join("");
+  const existing = state.recipes.some(r => r.id === d.id);
+  return `
+    <div class="row-between" style="margin-bottom:16px;">
+      <button class="back-link" onclick="cancelEdit(${existing})">${ICONS.back} Cancel</button>
+      <button class="save-btn" onclick="saveDraft()">Save</button>
+    </div>
+    <div class="card detail-card">
+      <input class="title-input" placeholder="Recipe name" value="${esc(d.title)}" oninput="updateDraft('title',this.value)"/>
+      <label class="small">Servings</label>
+      <input class="servings-input mono" type="number" min="1" value="${d.servings}" oninput="updateDraft('servings',this.value)"/>
+      <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">Ingredients</h3>
+      <datalist id="ingredient-list">${options}</datalist>
+      <div>${rows}</div>
+      <button class="add-ing-btn" onclick="addIngredientRow()">${ICONS.plusSm} Add ingredient</button>
+      <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">Method</h3>
+      <textarea style="width:100%;resize:none;" rows="6" placeholder="Step by step…" oninput="updateDraft('method',this.value)">${esc(d.method)}</textarea>
+    </div>
+  `;
+}
+
+// ---- actions ----
+function setQuery(v) { state.query = v; render(); }
+function openDetail(id) { state.activeId = id; state.view = "detail"; render(); }
+function goList() { state.view = "list"; render(); }
+function startNew() {
+  state.draft = { id: uid(), title: "", servings: 4, method: "",
+    ingredients: [{ id: uid(), name: "", amount: "", unit: "g" }] };
+  state.view = "edit"; render();
+}
+function startEdit(id) {
+  const r = state.recipes.find(x => x.id === id);
+  state.draft = JSON.parse(JSON.stringify(r));
+  state.view = "edit"; render();
+}
+function cancelEdit(existing) { state.view = existing ? "detail" : "list"; render(); }
+function updateDraft(field, val) { state.draft[field] = val; }
+function updateIngredient(id, field, val) {
+  state.draft.ingredients = state.draft.ingredients.map(i => i.id === id ? { ...i, [field]: val } : i);
+}
+function addIngredientRow() {
+  state.draft.ingredients.push({ id: uid(), name: "", amount: "", unit: "g" });
+  render();
+}
+function removeIngredient(id) {
+  state.draft.ingredients = state.draft.ingredients.filter(i => i.id !== id);
+  render();
+}
+function saveDraft() {
+  const titleInput = document.querySelector(".title-input");
+  if (titleInput) state.draft.title = titleInput.value;
+  if (!state.draft.title.trim()) return;
+  const cleaned = { ...state.draft, ingredients: state.draft.ingredients.filter(i => i.name.trim()) };
+  const exists = state.recipes.some(r => r.id === cleaned.id);
+  state.recipes = exists ? state.recipes.map(r => r.id === cleaned.id ? cleaned : r) : [...state.recipes, cleaned];
+  persist();
+  state.activeId = cleaned.id; state.view = "detail"; render();
+}
+function deleteRecipe(id) {
+  state.recipes = state.recipes.filter(r => r.id !== id);
+  persist();
+  state.view = "list"; render();
+}
+
+load();
+render();
+</script>
+</body>
+</html>
